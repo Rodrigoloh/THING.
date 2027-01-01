@@ -126,6 +126,10 @@ export async function hashThingPhoto(file: Blob | Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+export function detachThingPhotoFile(file: File, bytes: Uint8Array): File {
+  return new File([bytes as BlobPart], file.name, { type: file.type, lastModified: file.lastModified });
+}
+
 export async function prepareThingPhotoBatch(files: File[]): Promise<{ accepted: PreparedThingPhoto[]; rejected: RejectedThingPhoto[] }> {
   if (files.length > maxThingPhotoBatch) return { accepted: [], rejected: files.map((file)=>({ file, error: 'too_many_files' })) };
   const accepted: PreparedThingPhoto[] = [];
@@ -142,7 +146,10 @@ export async function prepareThingPhotoBatch(files: File[]): Promise<{ accepted:
       if (hashes.has(contentHash)) { rejected.push({ file, error: 'duplicate_selection' }); continue; }
       hashes.add(contentHash);
       const metadata = await extractThingPhotoMetadata(bytes,file.type);
-      accepted.push({ file, contentHash, metadata });
+      // Upload the bytes we already read and checked, not the picker's file handle.
+      // On Android, a picked photo's handle can stop being readable after the first
+      // upload, so Chrome drops the request before sending it.
+      accepted.push({ file: detachThingPhotoFile(file, bytes), contentHash, metadata });
     } catch { rejected.push({ file, error: 'invalid_data' }); }
   }
   return { accepted, rejected };

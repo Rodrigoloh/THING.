@@ -35,6 +35,16 @@ test('one failed photo does not stop the rest of the batch', async () => {
   assert.deepEqual(settled,[['one.png','uploaded'],['two.png','connection_failed'],['three.png','uploaded']]);
 });
 
+test('prepared photos upload an in-memory copy of the checked bytes, not the picked file', async () => {
+  const picked=png('picked.png',9);
+  const [prepared]=(await prepareThingPhotoBatch([picked])).accepted;
+  assert.notEqual(prepared.file,picked);
+  assert.equal(prepared.file.name,'picked.png');
+  assert.equal(prepared.file.type,'image/png');
+  assert.equal(prepared.file.size,picked.size);
+  assert.deepEqual(new Uint8Array(await prepared.file.arrayBuffer()),new Uint8Array(await picked.arrayBuffer()));
+});
+
 test('invalid MIME, over 20 MiB and over 50 files are rejected before upload', async () => {
   assert.equal(validateThingPhotoFile({size:100,type:'image/gif'}),'invalid_type');
   assert.equal(validateThingPhotoFile({size:maxThingPhotoBytes+1,type:'image/jpeg'}),'too_large');
